@@ -2,10 +2,9 @@
 #define GLFW_DLL
 
 #include <iostream>
-#include "GL\glew.h"
-#include "GLFW/glfw3.h"
+#include <GL/glew.h>
+#include <GLFW/glfw3.h>
 
-/*инициализация*/
 int main() {
     GLFWwindow* window;
 
@@ -14,12 +13,12 @@ int main() {
         return 1;
     }
 
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 1);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
-    //glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_FALSE);
-    // glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    window = glfwCreateWindow(512, 512, "Mainwindow", NULL, NULL);
+    window = glfwCreateWindow(800, 600, "Lab 2 - Triangle", NULL, NULL);
 
     if (!window) {
         glfwTerminate();
@@ -35,28 +34,79 @@ int main() {
         return 1;
     }
 
-    const GLubyte* version_str = glGetString(GL_VERSION);
-    const GLubyte* device_str = glGetString(GL_RENDERER);
+    const char* vertex_shader = "#version 460 core\n"
+        "layout (location = 0) in vec3 vp;\n"
+        "void main() {\n"
+        "   gl_Position = vec4(vp, 1.0);\n"
+        "}\0";
 
-    fprintf(stdout, "Status: Using GLEW %s\n", glewGetString(GLEW_VERSION));
-    printf("This version OpenGL running is %s\n", version_str);
-    printf("This device OpenGL running is %s\n", device_str);
+    const char* fragment_shader = "#version 460 core\n"
+        "out vec4 frag_colour;\n"
+        "uniform vec4 ourColor;\n"
+        "void main() {\n"
+        "   frag_colour = ourColor;\n"
+        "}\0";
 
-    //начало цикла
+    GLuint vs = glCreateShader(GL_VERTEX_SHADER);
+    glShaderSource(vs, 1, &vertex_shader, NULL);
+    glCompileShader(vs);
+
+    GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(fs, 1, &fragment_shader, NULL);
+    glCompileShader(fs);
+
+    GLuint shader_program = glCreateProgram();
+    glAttachShader(shader_program, fs);
+    glAttachShader(shader_program, vs);
+    glLinkProgram(shader_program);
+
+    float points[] = {
+         0.5f, -0.5f, 0.0f,  
+        -0.5f, -0.5f, 0.0f,  
+         0.0f,  0.5f, 0.0f   
+    };
+
+    unsigned int indices[] = {
+        0, 1, 2
+    };
+
+    GLuint VAO, VBO, EBO;
+
+    glGenVertexArrays(1, &VAO);
+    glBindVertexArray(VAO);
+
+    glGenBuffers(1, &VBO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(points), points, GL_STATIC_DRAW);
+
+    glGenBuffers(1, &EBO);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindVertexArray(0);
+
+ 
+    GLint colorLoc = glGetUniformLocation(shader_program, "ourColor");
+
     while (!glfwWindowShouldClose(window)) {
 
-        glClearColor(1.0, 0.2, 0.3, 1);
-        glColor3f(0.4, 1.0, 0.4);
-
+        glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
-        glBegin(GL_TRIANGLES);
 
-      
-        glVertex2f(0.5f, -0.5f);
-        glVertex2f(-0.5f, -0.5f);
-        glVertex2f(0.0f, 0.5f);
+        float timeValue = (float)glfwGetTime();
+        float red = (sin(timeValue) + 1.0f) / 2.0f;
+        float green = (sin(timeValue + 2.0f) + 1.0f) / 2.0f;
+        float blue = (sin(timeValue + 4.0f) + 1.0f) / 2.0f;
 
-        glEnd();
+        glUseProgram(shader_program);
+        glUniform4f(colorLoc, red, green, blue, 1.0f);
+        glBindVertexArray(VAO);
+        glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_INT, 0);
+        glBindVertexArray(0);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
